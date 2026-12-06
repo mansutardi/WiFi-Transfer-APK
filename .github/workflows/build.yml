@@ -41,7 +41,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Siapkan Android SDK
+        run: |
+          SM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1 || true)
+          if [ -n "$SM" ]; then
+            yes | "$SM" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+            "$SM" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          else
+            echo "sdkmanager tidak ditemukan, Gradle akan mengunduh komponen sendiri"
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:
