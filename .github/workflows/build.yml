@@ -1,0 +1,57 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Siapkan proyek
+        run: |
+          set -e
+          if [ -f settings.gradle ]; then
+            echo "PROJECT_DIR=$PWD" >> "$GITHUB_ENV"
+            echo "Proyek sudah terekstrak di root repo"
+            exit 0
+          fi
+          Z=$(git log --diff-filter=AM --name-only --format= -- '*.zip' | head -n1 || true)
+          if [ -z "$Z" ] || [ ! -f "$Z" ]; then Z=$(find . -maxdepth 2 -name '*.zip' | head -n1 || true); fi
+          if [ -z "$Z" ]; then
+            echo "Tidak ada settings.gradle maupun berkas ZIP di repo"
+            exit 1
+          fi
+          echo "Memakai ZIP: $Z"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q "$Z" -d /tmp/src
+          F=$(find /tmp/src -name settings.gradle | head -n1 || true)
+          if [ -z "$F" ]; then
+            echo "settings.gradle tidak ditemukan di dalam ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$F")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFi-Transfer-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
